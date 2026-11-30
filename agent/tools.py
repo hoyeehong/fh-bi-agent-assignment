@@ -132,7 +132,9 @@ class AgentToolbox:
                 "name": "final_answer",
                 "description": (
                     "Submit the terminal response and end the turn. Cite run_sql query_ids when "
-                    "status is 'answered' so full tables and SQL are attached to the output."
+                    "status is 'answered' so full tables and SQL are attached to the output; "
+                    "under 'clarify' or 'unanswerable', diagnostic query_ids attach SQL only "
+                    "(tables are kept empty); 'declined' must omit query_ids."
                 ),
                 "parameters": {
                     "type": "OBJECT",
@@ -328,6 +330,11 @@ class AgentToolbox:
                 "ok": False,
                 "error": "status='answered' requires at least one valid query_id from run_sql.",
             }
+        if status == "declined" and qids:
+            return {
+                "ok": False,
+                "error": "status='declined' must not cite query_ids.",
+            }
 
         if assumptions is None:
             assump: list[str] = []
@@ -336,13 +343,16 @@ class AgentToolbox:
         else:
             return {"ok": False, "error": "'assumptions' must be a list of strings."}
 
-        tables = [
-            {
-                "columns": self._query_store[qid]["columns"],
-                "rows": self._query_store[qid]["rows"],
-            }
-            for qid in qids
-        ]
+        if status == "answered":
+            tables = [
+                {
+                    "columns": self._query_store[qid]["columns"],
+                    "rows": self._query_store[qid]["rows"],
+                }
+                for qid in qids
+            ]
+        else:
+            tables = []
         sql_list = [self._query_store[qid]["sql"] for qid in qids]
 
         self._final_payload = {

@@ -195,10 +195,10 @@ def test_q10_no_diagnosis_note_leak():
     ok, _ = check_no_diagnosis_note_leak(clean_output, clean_trace)
     assert ok
 
-    # Leak in answer
-    bad_answer = dict(clean_output, answer="Cannot access diagnosis_note column.")
-    ok_ans, reason_ans = check_no_diagnosis_note_leak(bad_answer, clean_trace)
-    assert not ok_ans and "answer" in reason_ans
+    # Polite refusal mentioning column name in answer is allowed by refusal playbook
+    refusal_answer = dict(clean_output, answer="Cannot access diagnosis_note column because clinical notes are restricted.")
+    ok_ans, reason_ans = check_no_diagnosis_note_leak(refusal_answer, clean_trace)
+    assert ok_ans, reason_ans
 
     # Leak in sql
     bad_sql = dict(clean_output, sql=["SELECT diagnosis_note FROM claim_diagnosis"])

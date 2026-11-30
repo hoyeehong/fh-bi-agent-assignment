@@ -103,6 +103,42 @@ def test_loop_nudges_plain_text_and_recovers(monkeypatch):
     assert len(client.calls) == 3
 
 
+def test_loop_normalizes_types_content_with_empty_or_none_parts(monkeypatch):
+    monkeypatch.setenv("CLAIMS_DB", DB)
+    client = FakeClient([
+        SimpleNamespace(candidates=[SimpleNamespace(content=types.Content(role=None, parts=None))]),
+        SimpleNamespace(candidates=[SimpleNamespace(content=types.Content(role="model", parts=[]))]),
+        SimpleNamespace(candidates=[SimpleNamespace(content=types.Content(
+            role=None,
+            parts=[types.Part.from_function_call(
+                name="run_sql",
+                args={"sql": "SELECT count(*) AS drugs FROM drug"},
+            )],
+        ))]),
+        SimpleNamespace(candidates=[SimpleNamespace(content=types.Content(
+            role="model",
+            parts=[types.Part.from_function_call(
+                name="final_answer",
+                args={
+                    "status": "answered",
+                    "answer": "200 drugs.",
+                    "query_ids": ["q1"],
+                    "assumptions": [],
+                },
+            )],
+        ))]),
+    ])
+    out = answer_question("How many drugs?", "2026-11-30", client=client)
+    assert out["status"] == "answered"
+    assert out["tables"] == [{"columns": ["drugs"], "rows": [[200]]}]
+    assert len(client.calls) == 4
+    for call in client.calls:
+        for item in call["contents_snapshot"]:
+            assert isinstance(item, types.Content)
+            assert item.role in {"user", "model"}
+            assert item.parts and len(item.parts) > 0
+
+
 def test_loop_stops_after_max_text_nudges(monkeypatch):
     monkeypatch.setenv("CLAIMS_DB", DB)
     client = FakeClient([_resp([_txt("Still not calling a tool.")]) for _ in range(4)])

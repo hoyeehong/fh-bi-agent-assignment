@@ -4,7 +4,14 @@ import sys
 
 import pytest
 
-from sql_tool import analyze_sql_advisories, execute_sql, execute_sql_with_advisories
+from sqlglot import exp
+
+from sql_tool import (
+    _validate_claim_diagnosis_projections,
+    analyze_sql_advisories,
+    execute_sql,
+    execute_sql_with_advisories,
+)
 
 DB = "../ai_engineer_assignment/claims.duckdb"
 
@@ -51,10 +58,27 @@ def test_blocks_writes_ddl_admin_and_multi_statement(bad_sql):
     "SELECT COLUMNS('.*') FROM claim_diagnosis LIMIT 1",
     "SELECT cd FROM claim_diagnosis cd LIMIT 1",
     "SELECT claim_diagnosis FROM claim_diagnosis LIMIT 1",
+    "FROM claim_diagnosis LIMIT 1",
+    "WITH t(a, b, c) AS (FROM claim_diagnosis) SELECT c FROM t LIMIT 1",
+    "SELECT count(*) FROM (FROM claim_diagnosis) t(a, b, c) WHERE c LIKE '%a%'",
+    "SELECT CAST(main.claim_diagnosis AS VARCHAR) FROM claim_diagnosis LIMIT 1",
+    "SELECT count(*) FROM claim_diagnosis WHERE CAST(main.claim_diagnosis AS VARCHAR) LIKE '%a%'",
 ])
 def test_blocks_diagnosis_note_and_wildcard_bypasses(leak_sql):
     with pytest.raises(Exception):
         execute_sql(leak_sql)
+
+
+def test_validate_claim_diagnosis_projections_blocks_empty_select_expressions():
+    empty_select = exp.Select(from_=exp.From(this=exp.to_table("claim_diagnosis")))
+    with pytest.raises(PermissionError):
+        _validate_claim_diagnosis_projections(empty_select, {"claim_diagnosis"})
+
+
+def test_allows_qualified_claim_diagnosis_columns():
+    res = execute_sql("SELECT count(main.claim_diagnosis.claim_id) AS n FROM main.claim_diagnosis")
+    assert res["columns"] == ["n"]
+    assert res["rows"][0][0] > 0
 
 
 @pytest.mark.parametrize("io_sql", [

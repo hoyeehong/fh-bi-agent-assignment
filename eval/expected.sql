@@ -83,9 +83,9 @@ FROM dedup_claims c
 LEFT JOIN norm_provider np ON c.provider_id = np.provider_id
 LEFT JOIN canonical_provider cp
   ON np.norm_key = cp.norm_key
- AND np.type = cp.type
- AND np.country_code = cp.country_code
- AND np.region = cp.region
+ AND np.type IS NOT DISTINCT FROM cp.type
+ AND np.country_code IS NOT DISTINCT FROM cp.country_code
+ AND np.region IS NOT DISTINCT FROM cp.region
 WHERE c.visit_date <= DATE '{as_of}'
   AND c.approved_on IS NOT NULL
   AND c.voided_on IS NULL

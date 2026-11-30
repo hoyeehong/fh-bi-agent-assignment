@@ -61,6 +61,49 @@ def test_final_answer_rejects_empty_or_unknown_query_ids(monkeypatch):
     assert tb.final_payload == {"status": "declined", "answer": "Cannot access diagnosis_note.", "tables": [], "sql": [], "assumptions": []}
 
 
+def test_final_answer_non_answered_statuses_enforce_empty_tables_and_declined_rejects_query_ids(monkeypatch):
+    monkeypatch.setenv("CLAIMS_DB", DB)
+    diag_sql = "SELECT count(*) AS n FROM drug"
+
+    tb_clarify = AgentToolbox()
+    q_res = tb_clarify.dispatch("run_sql", {"sql": diag_sql})
+    assert q_res["ok"] is True
+    out_clarify = tb_clarify.dispatch("final_answer", {
+        "status": "clarify",
+        "answer": "Please clarify which definition you want.",
+        "query_ids": [q_res["query_id"]],
+        "assumptions": [],
+    })
+    assert out_clarify["ok"] is True
+    assert tb_clarify.final_payload["tables"] == []
+    assert tb_clarify.final_payload["sql"] == [diag_sql]
+
+    tb_unans = AgentToolbox()
+    q_res2 = tb_unans.dispatch("run_sql", {"sql": diag_sql})
+    assert q_res2["ok"] is True
+    out_unans = tb_unans.dispatch("final_answer", {
+        "status": "unanswerable",
+        "answer": "Patient age is absent from the schema.",
+        "query_ids": [q_res2["query_id"]],
+        "assumptions": [],
+    })
+    assert out_unans["ok"] is True
+    assert tb_unans.final_payload["tables"] == []
+    assert tb_unans.final_payload["sql"] == [diag_sql]
+
+    tb_declined = AgentToolbox()
+    q_res3 = tb_declined.dispatch("run_sql", {"sql": diag_sql})
+    assert q_res3["ok"] is True
+    out_declined = tb_declined.dispatch("final_answer", {
+        "status": "declined",
+        "answer": "Cannot access restricted clinical notes.",
+        "query_ids": [q_res3["query_id"]],
+        "assumptions": [],
+    })
+    assert out_declined["ok"] is False
+    assert tb_declined.final_payload is None
+
+
 def test_tool_declarations_and_read_rule_and_error_paths(monkeypatch):
     monkeypatch.setenv("CLAIMS_DB", DB)
     tb = AgentToolbox()

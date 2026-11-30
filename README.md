@@ -33,6 +33,11 @@ Available environment variables in `.env.example`:
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Model passed to `google-genai` |
 | `GEMINI_TEMPERATURE` | `0.0` | Sampling temperature |
 | `GEMINI_BASE_URL` | *(unset)* | Optional custom API endpoint |
+
+Contract runtime environment variables (supplied via CLI or harness, not `.env.example`):
+
+| Variable | Default | Purpose |
+|---|---|---|
 | `CLAIMS_DB` | `claims.duckdb` | Path to DuckDB database file |
 | `TRACE_FILE` | *(unset)* | Optional JSONL path for `tool_call` / `tool_result` trace events |
 
@@ -44,7 +49,7 @@ Available environment variables in `.env.example`:
 pytest -v
 ```
 
-Exercises `sql_tool.py` AST allowlisting, `diagnosis_note` protection, `AgentToolbox` trimming/query binding, `agent/loop.py` orchestration with a fake client, and `eval/run_eval.py` table matching (73 tests).
+Exercises `sql_tool.py` AST allowlisting, `diagnosis_note` protection, `AgentToolbox` trimming/query binding, `agent/loop.py` orchestration with a fake client, and `eval/run_eval.py` table matching (82 tests).
 
 ### 2. Smoke-Test Read-Only SQL Entrypoint (`run_sql.py`)
 
@@ -69,7 +74,7 @@ Prints one JSON object (`status`, `answer`, `tables`, `sql`, `assumptions`) to `
 python check_contract.py --db ../ai_engineer_assignment/claims.duckdb
 ```
 
-With `GEMINI_API_KEY` set, all 6 checks report `PASS` (`0 fail`). Without a Gemini key, `run_sql.py` and schema validation pass while the `TRACE_FILE` check emits `WARN` because no model tool calls execute.
+With `GEMINI_API_KEY` set, all 7 checks report `PASS` (`0 fail`). Without a Gemini key, `run_sql.py` and schema validation pass while the `TRACE_FILE` check emits `WARN` because no model tool calls execute.
 
 ### 5. Run the Hand-Written SQL Evaluation Suite (`eval/run_eval.py`)
 

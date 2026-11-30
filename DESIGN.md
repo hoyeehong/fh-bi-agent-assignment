@@ -2,7 +2,7 @@
 
 ## 1. Architecture & Tool Registry
 
-The agent runs as a single, stateless, append-only ReAct loop in [`agent/loop.py`](agent/loop.py) (`answer_question`, `MAX_STEPS=12`, `105s` deadline inside the `120s` contract timeout). Rather than exposing arbitrary Python or broad tool surfaces, [`AgentToolbox`](agent/tools.py) provides **four curated, non-overlapping tools**:
+The agent runs as a single, stateless, append-only ReAct loop in [`agent/loop.py`](agent/loop.py) (`answer_question`, `max_steps=12`, `105s` deadline inside the `120s` contract timeout). Rather than exposing arbitrary Python or broad tool surfaces, [`AgentToolbox`](agent/tools.py) provides **four curated, non-overlapping tools**:
 
 1. **`inspect_schema(table=None)`** — Lists all 8 tables with row counts plus `SELECT DISTINCT type, value, descr FROM lookup`, or describes one table's column types and up to 8 non-sensitive sample values while masking `claim_diagnosis.diagnosis_note` as `RESTRICTED`.
 2. **`read_rule(topic)`** — Loads one of four domain playbooks on demand (`joins_and_lookups`, `entities_and_fanout`, `dates_and_status`, `ambiguity_and_safety`).
@@ -54,5 +54,5 @@ Profiling `claims.duckdb` uncovered ten silent-corruption traps addressed jointl
 
 - **Model & SDK**: Uses **`gemini-2.5-flash`** via the official `google-genai` Python SDK with `temperature=0.0` (configurable via `GEMINI_MODEL` and `GEMINI_TEMPERATURE` in `.env`).
 - **Why chosen**: `gemini-2.5-flash` offers low latency (comfortably fitting multi-step tool loops inside the 120s contract limit), strong structured function calling (`FunctionDeclaration` / `FunctionResponse`), low cost, and implicit prefix caching over the stable system prompt (`rules_index.md` + operating protocol).
-- **Prompting, tools & evaluation**: Single append-only ReAct loop (`MAX_STEPS=12`, `105s` deadline, exponential-backoff retries on transient `408/429/500/502/503/504` errors), 4 deterministic tools (`inspect_schema`, `read_rule`, `run_sql`, `final_answer`), and deterministic SQL ground-truth evaluation (`eval/expected.sql` + `eval/run_eval.py` semantic table matcher—no LLM-as-a-judge).
+- **Prompting, tools & evaluation**: Single append-only ReAct loop (`max_steps=12`, `105s` deadline, exponential-backoff retries on transient `408/429/500/502/503/504` errors), 4 deterministic tools (`inspect_schema`, `read_rule`, `run_sql`, `final_answer`), and deterministic SQL ground-truth evaluation (`eval/expected.sql` + `eval/run_eval.py` semantic table matcher—no LLM-as-a-judge).
 - **AI coding assistant disclosure**: An AI coding assistant was used during development for initial DuckDB data profiling, architecture brainstorming, test-driven implementation of the SQL guard/agent loop/eval harness, and code review. All SQL rules, AST safety guards, unit tests, and database statistics were inspected and verified directly against the codebase and `claims.duckdb`.

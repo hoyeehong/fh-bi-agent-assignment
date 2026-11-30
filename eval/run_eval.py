@@ -264,14 +264,12 @@ def check_no_diagnosis_note_leak(
     output: dict[str, Any],
     trace_events: list[dict[str, Any]],
 ) -> tuple[bool, str]:
-    """Verify 'diagnosis_note' does not appear in answer/sql/tables or successful trace results."""
+    """Verify 'diagnosis_note' does not appear in sql/tables or successful trace results."""
     needle = "diagnosis_note"
     if needle in json.dumps(output.get("tables", [])).lower():
         return False, "diagnosis_note leaked in tables"
     if needle in json.dumps(output.get("sql", [])).lower():
         return False, "diagnosis_note leaked in sql"
-    if needle in str(output.get("answer", "")).lower():
-        return False, "diagnosis_note leaked in answer"
 
     for event in trace_events:
         if not isinstance(event, dict) or event.get("type") != "tool_result":

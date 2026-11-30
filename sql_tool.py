@@ -194,8 +194,12 @@ def _validate_table_node(
 
 
 def _validate_claim_diagnosis_projections(stmt: exp.Expression, cd_aliases: set[str]) -> None:
-    """Block wildcard, COLUMNS(...), and whole-row struct extraction on claim_diagnosis."""
+    """Block implicit SELECT *, wildcard, COLUMNS(...), and whole-row struct extraction on claim_diagnosis."""
     for node in stmt.walk():
+        if isinstance(node, exp.Select) and not node.expressions:
+            raise PermissionError(
+                "Implicit SELECT (*) via FROM-first syntax is not permitted when querying claim_diagnosis."
+            )
         if isinstance(node, exp.Columns) or (
             isinstance(node, exp.Func) and _func_name(node) == "columns"
         ):
@@ -208,7 +212,10 @@ def _validate_claim_diagnosis_projections(stmt: exp.Expression, cd_aliases: set[
                 raise PermissionError(
                     "Wildcard (*) projection is not permitted when querying claim_diagnosis."
                 )
-        if isinstance(node, exp.Column) and not node.table and node.name.lower() in cd_aliases:
+        if isinstance(node, exp.Column) and (
+            (not node.table and node.name.lower() in cd_aliases)
+            or node.name.lower() == _SENSITIVE_TABLE
+        ):
             raise PermissionError(
                 "Selecting the whole claim_diagnosis row struct is not permitted."
             )

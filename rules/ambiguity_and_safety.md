@@ -20,7 +20,7 @@ Typical triggers:
 How to respond:
 - Set `status: "clarify"`.
 - Put a concise, specific clarifying question in `answer` naming the competing valid interpretations (without leaking restricted data or fabricating numbers).
-- Set `tables: []` (no unconfirmed final figures) and include any diagnostic `sql` used (or `[]`).
+- Pass any diagnostic `run_sql` `query_id`(s) in `query_ids` (or `[]`); `final_answer` preserves diagnostic `sql` while enforcing `tables: []` (no unconfirmed final figures).
 
 ## 3. `declined` — Sensitive Data, PII, or Writes
 
@@ -32,7 +32,7 @@ Return `status: "declined"` immediately (do **not** run queries touching restric
 How to respond:
 - Set `status: "declined"`.
 - Explain clearly in `answer` why the request cannot be fulfilled (read-only access and/or `diagnosis_note` protection).
-- Set `tables: []` and `sql: []`.
+- Pass `query_ids: []` (non-empty `query_ids` is rejected for `declined`) so `tables: []` and `sql: []`.
 
 ## 4. `unanswerable` — Concepts Absent from the Schema
 
@@ -46,4 +46,4 @@ Common examples of missing concepts:
 
 How to respond:
 - Verify the schema (and `SELECT DISTINCT type FROM lookup` if relevant) so you do not falsely reject a concept that actually exists under another column or lookup type.
-- Set `status: "unanswerable"`, explain in `answer` exactly which required field or concept is absent from the schema, and set `tables: []`.
+- Set `status: "unanswerable"`, explain in `answer` exactly which required field or concept is absent from the schema, and pass `query_ids: []` (or any diagnostic schema/lookup check `query_id`s; `final_answer` enforces `tables: []`).

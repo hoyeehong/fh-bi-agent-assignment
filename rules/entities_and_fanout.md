@@ -51,6 +51,6 @@ For **`Top N` rankings** of named entities (providers, doctors, specialties, dia
 - When counting claims per diagnosis (or per drug):
   - First deduplicate `claim` (`QUALIFY row_number() OVER (PARTITION BY claim_id ORDER BY loaded_at DESC) = 1`), apply `visit_date <= DATE '<as_of>'` and `approved_on IS NOT NULL AND voided_on IS NULL`.
   - Join to `claim_diagnosis` (or `claim_drug`) and compute **`COUNT(DISTINCT cd.claim_id)`** (and be aware a single claim can legitimately appear under multiple diagnoses, so diagnosis counts sum to >= distinct claims).
-  - Note `claim_diagnosis.icd_id` is nullable: use `LEFT JOIN ref_icd r ON cd.icd_id = r.icd_id` and `COALESCE(r.descr, r.icd_code, 'Unknown')` when reporting all diagnosis rows, or clearly state if restricted to coded diagnoses (`icd_id IS NOT NULL`).
+  - Note `claim_diagnosis.icd_id` is nullable: use `LEFT JOIN ref_icd r ON cd.icd_id = r.icd_id` and select **both** `COALESCE(r.icd_code, 'Unknown') AS icd_code` and `COALESCE(r.descr, 'Unknown') AS diagnosis_descr` (grouping by both) so outputs include canonical codes alongside human-readable descriptions (or clearly state if restricted to coded diagnoses `icd_id IS NOT NULL`).
   - **Never** reference `claim_diagnosis.diagnosis_note`.
 - If a query needs both claim-level `claim_amt` and child-table attributes, compute claim-level totals in a separate CTE (before joining child rows) or keep `claim_drug.cost` (line-level local currency) strictly separate from `claim.claim_amt` (visit-level local currency).

@@ -149,10 +149,16 @@ def _extract_model_turn(response: Any) -> tuple[Any, list[Any]]:
     model_content = getattr(candidates[0], "content", None)
     if model_content is None:
         return None, []
-    if isinstance(model_content, types.Content) and not model_content.role:
-        model_content = model_content.model_copy(update={"role": "model"})
-    parts = getattr(model_content, "parts", None) or []
-    return model_content, list(parts)
+    parts = list(getattr(model_content, "parts", None) or [])
+    if isinstance(model_content, types.Content):
+        updates: dict[str, Any] = {}
+        if not model_content.role:
+            updates["role"] = "model"
+        if not parts:
+            updates["parts"] = [types.Part.from_text(text="")]
+        if updates:
+            model_content = model_content.model_copy(update=updates)
+    return model_content, parts
 
 
 def answer_question(
@@ -197,7 +203,7 @@ def answer_question(
             break
 
         model_content, parts = _extract_model_turn(response)
-        if model_content is not None:
+        if model_content is not None and (parts or isinstance(model_content, types.Content)):
             contents.append(model_content)
         elif step < max_steps:
             contents.append(types.Content(role="model", parts=[types.Part.from_text(text="")]))
