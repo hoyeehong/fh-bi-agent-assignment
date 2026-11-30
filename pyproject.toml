@@ -1,0 +1,20 @@
+[project]
+name = "claims-bi-agent"
+version = "0.1.0"
+description = "Read-only BI reporting agent over DuckDB claims data"
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb>=1.0",
+    "sqlglot>=25.0",
+    "google-genai>=1.0",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
