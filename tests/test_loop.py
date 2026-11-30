@@ -226,3 +226,9 @@ def test_cli_missing_api_key_and_bad_as_of_still_emit_valid_json():
     )
     data2 = json.loads(p2.stdout)
     assert data2["status"] in {"clarify", "unanswerable"}
+
+
+def test_no_hardcoded_reference_date_in_agent_code():
+    targets = [REPO_ROOT / "run_agent.py", *sorted((REPO_ROOT / "agent").glob("*.py"))]
+    for path in targets:
+        assert "2026-11-30" not in path.read_text(encoding="utf-8"), f"Found forbidden date in {path}"

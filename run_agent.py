@@ -1,4 +1,4 @@
-"""Contract command 1:  python run_agent.py --question "..." --as-of 2026-11-30   (prints one JSON object)"""
+"""Contract command 1:  python run_agent.py --question "..." --as-of YYYY-MM-DD   (prints one JSON object)"""
 import argparse
 import traceback
 
