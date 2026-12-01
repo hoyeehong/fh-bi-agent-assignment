@@ -14,28 +14,24 @@ from google import genai
 from google.genai import errors, types
 
 from agent.prompts import build_system_prompt, build_user_message
+from agent.providers import (
+    BASE_BACKOFF_SECONDS as _BASE_BACKOFF_SECONDS,
+    FINAL_STEP_REMINDER as _FINAL_STEP_REMINDER,
+    LIMIT_ANSWER as _LIMIT_ANSWER,
+    MAX_ATTEMPTS as _MAX_ATTEMPTS,
+    MAX_TEXT_NUDGES as _MAX_TEXT_NUDGES,
+    NUDGE_TEXT as _NUDGE_TEXT,
+    OpenAICompatBackend,
+    TRANSIENT_STATUS_CODES as _TRANSIENT_STATUS_CODES,
+    contract_response as _contract_response,
+    resolve_provider,
+    resolve_temperature,
+)
 from agent.tools import AgentToolbox
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-_TRANSIENT_STATUS_CODES = frozenset({408, 429, 500, 502, 503, 504})
 _TRANSIENT_STATUS_NAMES = frozenset({"RESOURCE_EXHAUSTED", "UNAVAILABLE", "DEADLINE_EXCEEDED"})
-_MAX_ATTEMPTS = 3
-_BASE_BACKOFF_SECONDS = 1.0
-_MAX_TEXT_NUDGES = 2
-_NUDGE_TEXT = "You must call a tool and finish by calling final_answer(...)."
-_FINAL_STEP_REMINDER = "Next turn is your final step. Call final_answer(...) on the next turn."
-_LIMIT_ANSWER = "Agent reached step or time limit before finalizing an answer."
-
-
-def _contract_response(status: str, answer: str) -> dict[str, Any]:
-    return {
-        "status": status,
-        "answer": answer,
-        "tables": [],
-        "sql": [],
-        "assumptions": [],
-    }
 
 
 def _load_env() -> None:
@@ -83,8 +79,8 @@ def _build_config(
     toolbox: AgentToolbox,
     deadline_seconds: float,
 ) -> tuple[str, types.GenerateContentConfig]:
-    model = (os.environ.get("GEMINI_MODEL") or "").strip() or "gemini-2.5-flash"
-    temperature = float((os.environ.get("GEMINI_TEMPERATURE") or "0.0").strip())
+    model = (os.environ.get("GEMINI_MODEL") or "").strip() or "gemini-3.5-flash-lite"
+    temperature = resolve_temperature()
     rpc_timeout_ms = max(1000, min(45000, int(deadline_seconds * 1000)))
     declarations = [types.FunctionDeclaration(**decl) for decl in toolbox.tool_declarations()]
     config = types.GenerateContentConfig(
@@ -165,8 +161,10 @@ def answer_question(
     question: str,
     as_of: str,
     client: Any = None,
-    max_steps: int = 12,
+    max_steps: int = 18,
     deadline_seconds: float = 105.0,
+    provider: str | None = None,
+    http_post: Any = None,
 ) -> dict[str, Any]:
     """Run the bounded append-only ReAct tool loop and return a contract response dict."""
     _load_env()
@@ -174,9 +172,29 @@ def answer_question(
     if invalid is not None:
         return invalid
 
+    if client is None:
+        selected_provider = resolve_provider(provider)
+        if selected_provider in {"openrouter", "openai_compat"}:
+            return OpenAICompatBackend(selected_provider, http_post=http_post).run(
+                question,
+                as_of,
+                max_steps=max_steps,
+                deadline_seconds=deadline_seconds,
+            )
+
     active_client = client if client is not None else _build_client()
     toolbox = AgentToolbox()
     model, config = _build_config(toolbox, deadline_seconds)
+    final_step_config = config.model_copy(
+        update={
+            "tool_config": types.ToolConfig(
+                function_calling_config=types.FunctionCallingConfig(
+                    mode=types.FunctionCallingConfigMode.ANY,
+                    allowed_function_names=["final_answer"],
+                )
+            )
+        }
+    )
 
     contents: list[Any] = [
         types.Content(
@@ -192,11 +210,12 @@ def answer_question(
         if time.monotonic() >= deadline:
             break
 
+        step_config = final_step_config if step == max_steps else config
         response = _generate_with_retry(
             active_client,
             model=model,
             contents=contents,
-            config=config,
+            config=step_config,
             deadline=deadline,
         )
         if response is None:

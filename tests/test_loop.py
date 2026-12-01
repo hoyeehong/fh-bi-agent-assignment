@@ -207,8 +207,8 @@ def test_loop_retries_transient_errors_and_honors_deadline(monkeypatch):
 def test_loop_validates_as_of_and_api_key_fallback_and_base_url(monkeypatch):
     monkeypatch.setenv("CLAIMS_DB", DB)
     monkeypatch.setenv("CLAIMS_DISABLE_DOTENV", "1")
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    for k in ("LLM_PROVIDER", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL"):
+        monkeypatch.delenv(k, raising=False)
 
     for bad_date in ("not-a-date", "20261130", "2026-13-01", "2026-11-31"):
         res = answer_question("How many drugs?", bad_date)
@@ -238,7 +238,11 @@ def test_loop_validates_as_of_and_api_key_fallback_and_base_url(monkeypatch):
 
 
 def test_cli_missing_api_key_and_bad_as_of_still_emit_valid_json():
-    env = {k: v for k, v in os.environ.items() if k not in {"GEMINI_API_KEY", "GOOGLE_API_KEY"}}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in {"LLM_PROVIDER", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL"}
+    }
     env["CLAIMS_DB"] = DB
     env["CLAIMS_DISABLE_DOTENV"] = "1"
 
@@ -268,3 +272,19 @@ def test_no_hardcoded_reference_date_in_agent_code():
     targets = [REPO_ROOT / "run_agent.py", *sorted((REPO_ROOT / "agent").glob("*.py"))]
     for path in targets:
         assert "2026-11-30" not in path.read_text(encoding="utf-8"), f"Found forbidden date in {path}"
+
+
+def test_loop_forces_final_answer_tool_config_on_last_step(monkeypatch):
+    monkeypatch.setenv("CLAIMS_DB", DB)
+    client = FakeClient([
+        _resp([_fc("inspect_schema", {})]),
+        _resp([_fc("run_sql", {"sql": "SELECT count(*) AS drugs FROM drug"})]),
+        _resp([_fc("final_answer", {"status": "answered", "answer": "200 drugs.", "query_ids": ["q1"], "assumptions": []})]),
+    ])
+    out = answer_question("How many drugs?", "2026-11-30", client=client, max_steps=3)
+    assert out["status"] == "answered"
+    assert client.calls[0]["config"].tool_config is None
+    assert client.calls[1]["config"].tool_config is None
+    fc_cfg = client.calls[2]["config"].tool_config.function_calling_config
+    assert fc_cfg.mode == types.FunctionCallingConfigMode.ANY
+    assert fc_cfg.allowed_function_names == ["final_answer"]

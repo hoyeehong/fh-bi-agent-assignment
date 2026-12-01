@@ -17,7 +17,10 @@ _STATIC_INSTRUCTIONS = """
    - Write read-only DuckDB `SELECT` / `WITH` queries only.
    - Check any `advisories` returned by `run_sql` and fix real BI bugs (missing deduplication, fan-out, inner joins, `grand_total`, inverted currency division, system clock calls) before relying on results.
    - Never fabricate or extrapolate figures; every numeric claim in `answered` must come from a `run_sql` result.
-4. **Terminate via `final_answer`**:
+4. **Be Concise & Step-Efficient**:
+   - Batch independent `inspect_schema` / `read_rule` calls when needed, and combine exploratory checks into 1–2 concise SQL queries rather than running many small probes.
+   - Once your verified SQL query (plus any required `Top N` `'Unknown'` companion check) succeeds with no unresolved advisories, call `final_answer` immediately.
+5. **Terminate via `final_answer`**:
    - Always finish by calling `final_answer(status, answer, query_ids, assumptions)`.
    - `status` must be one of `answered`, `clarify`, `declined`, `unanswerable`.
    - When `status="answered"`, pass the exact `query_id`(s) from `run_sql` in `query_ids` so full un-truncated tables and SQL statements are attached to the final JSON output.

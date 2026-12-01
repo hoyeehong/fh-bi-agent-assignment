@@ -6,7 +6,7 @@ Read-only business intelligence reporting agent over medical claims in DuckDB (`
 
 - Python **3.12+**
 - A local DuckDB claims file (for example `../ai_engineer_assignment/claims.duckdb`)
-- A **Gemini API key** (`GEMINI_API_KEY` or `GOOGLE_API_KEY`) for live agent runs (`run_agent.py` and `eval/run_eval.py`). Deterministic unit tests (`pytest -v`) and direct SQL checks (`run_sql.py`) require no API key.
+- A **Gemini API key** (`GEMINI_API_KEY` or `GOOGLE_API_KEY`) **or** an **OpenRouter / OpenAI-compatible** endpoint (`OPENROUTER_API_KEY` for open-weight models like `nvidia/nemotron-3.5-lightning:free`, or local `OPENAI_BASE_URL` such as Ollama/vLLM) for live agent runs (`run_agent.py` and `eval/run_eval.py`). Deterministic unit tests (`pytest -v`) and direct SQL checks (`run_sql.py`) require no API key.
 
 ## Quick Setup (<10 Minutes)
 
@@ -29,10 +29,38 @@ Available environment variables in `.env.example`:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `GEMINI_API_KEY` | *(required for agent)* | Gemini API key (`GOOGLE_API_KEY` is also accepted as fallback) |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Model passed to `google-genai` |
-| `GEMINI_TEMPERATURE` | `0.0` | Sampling temperature |
-| `GEMINI_BASE_URL` | *(unset)* | Optional custom API endpoint |
+| `LLM_PROVIDER` | auto (`gemini` / `openrouter` / `openai_compat`) | Optional override; only needed when multiple provider keys are set simultaneously |
+| `GEMINI_API_KEY` | *(required for `gemini`)* | Gemini API key (`GOOGLE_API_KEY` also accepted) |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Model passed to `google-genai` |
+| `GEMINI_TEMPERATURE` | `0.0` | Sampling temperature (`LLM_TEMPERATURE` overrides across providers) |
+| `GEMINI_BASE_URL` | *(unset)* | Optional custom Gemini endpoint |
+| `OPENROUTER_API_KEY` | *(required for `openrouter`)* | OpenRouter API key |
+| `OPENROUTER_MODEL` | `nvidia/nemotron-3.5-lightning:free` | OpenRouter model ID |
+| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenRouter API base URL |
+| `OPENAI_BASE_URL` | `http://localhost:11434/v1` | Generic OpenAI-compatible server URL |
+| `OPENAI_MODEL` | *(required for `openai_compat`)* | Model name served by the OpenAI-compatible server |
+| `OPENAI_API_KEY` | *(optional)* | Bearer token if the OpenAI-compatible server requires one |
+
+### Open-Weight Models (OpenRouter & Local Serving)
+
+If only `OPENROUTER_API_KEY` is set (and `LLM_PROVIDER` is left unset), the agent auto-detects OpenRouter and defaults to `nvidia/nemotron-3.5-lightning:free` (`LLM_PROVIDER=openrouter` is only needed if `GEMINI_API_KEY` is also set):
+
+```bash
+export OPENROUTER_API_KEY=<your-openrouter-key>
+python check_contract.py --db ../ai_engineer_assignment/claims.duckdb
+```
+
+To run against a local open-weight model served as an OpenAI-compatible endpoint (e.g., Ollama or vLLM):
+
+```bash
+# Example with Ollama:
+ollama serve
+ollama pull qwen3:8b
+export LLM_PROVIDER=openai_compat
+export OPENAI_BASE_URL=http://localhost:11434/v1
+export OPENAI_MODEL=qwen3:8b
+python check_contract.py --db ../ai_engineer_assignment/claims.duckdb
+```
 
 Contract runtime environment variables (supplied via CLI or harness, not `.env.example`):
 
@@ -49,7 +77,7 @@ Contract runtime environment variables (supplied via CLI or harness, not `.env.e
 pytest -v
 ```
 
-Exercises `sql_tool.py` AST allowlisting, `diagnosis_note` protection, `AgentToolbox` trimming/query binding, `agent/loop.py` orchestration with a fake client, and `eval/run_eval.py` table matching (82 tests).
+Exercises `sql_tool.py` AST allowlisting, `diagnosis_note` protection, `AgentToolbox` trimming/query binding, `agent/loop.py` + `agent/providers.py` orchestration with mocked Gemini & OpenRouter/OpenAI-compatible transports, and `eval/run_eval.py` table matching (91 tests).
 
 ### 2. Smoke-Test Read-Only SQL Entrypoint (`run_sql.py`)
 
@@ -92,7 +120,7 @@ This runs all 12 evaluation cases in `eval/cases.json` (Q1–Q10, an unanswerabl
 - `run_agent.py` / `run_sql.py` — Contract CLI entrypoints
 - `contract.py` / `check_contract.py` — Shared contract helpers and submission checker
 - `sql_tool.py` — Shared DuckDB read-only execution, `sqlglot` AST safety guard, 3-layer `diagnosis_note` protection, and BI advisories
-- `agent/` — `prompts.py` (cache-stable system prompt), `tools.py` (4 curated tools + `query_store`), `loop.py` (bounded Gemini ReAct loop)
+- `agent/` — `prompts.py` (cache-stable system prompt), `tools.py` (4 curated tools + `query_store`), `providers.py` (provider routing + OpenRouter / OpenAI-compatible `/chat/completions` adapter), `loop.py` (bounded ReAct loop)
 - `rules/` — Always-loaded `rules_index.md` + 4 on-demand playbooks (`joins_and_lookups.md`, `entities_and_fanout.md`, `dates_and_status.md`, `ambiguity_and_safety.md`)
 - `eval/` — `cases.json`, hand-written `expected.sql`, and `run_eval.py`
 - `tests/` — Deterministic `pytest` suite

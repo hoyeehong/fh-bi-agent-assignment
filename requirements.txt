@@ -1,5 +1,6 @@
 duckdb>=1.0
 sqlglot>=25.0
 google-genai>=1.0
+requests>=2.31
 python-dotenv>=1.0
 pytest>=8.0
