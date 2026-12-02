@@ -11,7 +11,7 @@ Read-only business intelligence reporting agent over medical claims in DuckDB (`
 ## Quick Setup (<10 Minutes)
 
 ```bash
-cd claims-bi-agent
+cd fh-bi-agent-assignment
 
 # 1. Create and activate a Python 3.12 virtual environment
 python3.12 -m venv .venv
@@ -112,7 +112,7 @@ Set `GEMINI_API_KEY` in `.env` (or export it in your shell), then run:
 python eval/run_eval.py --db ../ai_engineer_assignment/claims.duckdb
 ```
 
-This runs all 12 evaluation cases in `eval/cases.json` (Q1–Q10, an unanswerable schema gap check Q11, and a `--as-of 2026-06-15` date-generalization check Q12) against `eval/expected.sql` and writes `eval_summary.json` (`{"questions": 12, "passed": ...}`) at the repository root. *(No `eval_summary.json` is committed in this checkout because no live `GEMINI_API_KEY` was present in the build environment.)*
+This runs all 12 evaluation cases in `eval/cases.json` (Q1–Q10, an unanswerable schema gap check Q11, and a `--as-of 2026-06-15` date-generalization check Q12) against `eval/expected.sql` and writes `eval_summary.json` (`{"questions": 12, "passed": ...}`) at the repository root. The committed [evaluation summary](eval_summary.json) reports that 11 of 12 cases passed.
 
 ## Repository Structure
 
